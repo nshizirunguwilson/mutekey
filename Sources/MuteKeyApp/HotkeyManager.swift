@@ -8,6 +8,9 @@ final class HotkeyManager {
     var onKeyUp: (() -> Void)?
     private var hotKeyRef: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
+    /// Holding the key makes Carbon deliver repeated pressed events;
+    /// push-to-talk needs exactly one down and one up per hold.
+    private var isDown = false
 
     /// Returns false when the shortcut is taken by another app (spec: degrade gracefully).
     @discardableResult
@@ -23,8 +26,14 @@ final class HotkeyManager {
             guard let event, let userData else { return noErr }
             let manager = Unmanaged<HotkeyManager>.fromOpaque(userData).takeUnretainedValue()
             switch GetEventKind(event) {
-            case UInt32(kEventHotKeyPressed): manager.onKeyDown?()
-            case UInt32(kEventHotKeyReleased): manager.onKeyUp?()
+            case UInt32(kEventHotKeyPressed):
+                if !manager.isDown {
+                    manager.isDown = true
+                    manager.onKeyDown?()
+                }
+            case UInt32(kEventHotKeyReleased):
+                manager.isDown = false
+                manager.onKeyUp?()
             default: break
             }
             return noErr
