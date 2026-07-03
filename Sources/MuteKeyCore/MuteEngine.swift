@@ -55,15 +55,17 @@ public final class MuteEngine {
     }
 
     private func apply(muted: Bool, to device: InputDevice) {
+        // Write only on change: same-value writes can re-fire CoreAudio
+        // listeners and send the guard chasing its own tail.
         if device.supportsHardwareMute {
-            device.isHardwareMuted = muted
+            if device.isHardwareMuted != muted { device.isHardwareMuted = muted }
             return
         }
         if muted {
             if volumeMemory.savedVolume(for: device.id) == nil {
                 volumeMemory.setSavedVolume(device.volume, for: device.id)
             }
-            device.volume = 0
+            if device.volume != 0 { device.volume = 0 }
         } else {
             if let saved = volumeMemory.savedVolume(for: device.id) {
                 device.volume = saved > 0 ? saved : Self.restoreFloor
