@@ -17,7 +17,8 @@ A tiny native macOS menu bar utility for Apple Silicon Macs that mutes and unmut
 - **Scope: all input devices, plus a guard.** The hotkey mutes every input device present (built-in mic, AirPods, USB interfaces), not just the default one.
 - **Mute guard:** CoreAudio property listeners watch every input device. If any app (Zoom, browsers) unmutes a device while MuteKey says muted, it is re-muted instantly. Devices plugged in while muted get muted on arrival.
 - **Mute strategy per device:** hardware mute property where the device supports it; otherwise input volume set to 0 with the previous volume saved per device and restored on unmute.
-- **Safety rule:** quitting MuteKey while muted unmutes first. After a crash, next launch restores any saved input volumes. Never leave the user with a silently dead mic.
+- **Safety rule:** quitting MuteKey while muted unmutes first. On every launch the app first un-asserts any mute state left over from a previous run (hardware mute and saved volumes alike), then applies the current mode's baseline: Toggle starts unmuted, Push-to-talk starts muted. Never leave the user with a silently dead mic.
+- **Volume restore floor:** if a device's saved pre-mute volume was 0 (or missing), unmute restores it to 50% instead, so "Live" always means actually audible.
 - Muting hardware devices does not require microphone recording permission, so there is no TCC privacy prompt at first launch.
 
 ### Hotkey
@@ -27,12 +28,13 @@ A tiny native macOS menu bar utility for Apple Silicon Macs that mutes and unmut
 
 ### Modes
 - **Toggle** (default): Control+Alt+M flips mute; clicking the big circle in the popover does the same.
-- **Push-to-talk:** baseline state is muted; holding Control+Alt+M opens the mic, releasing re-mutes. Entering the mode immediately mutes; switching back to Toggle leaves the mic unmuted.
+- **Push-to-talk:** baseline state is muted; holding Control+Alt+M opens the mic, releasing re-mutes. Entering the mode immediately mutes (including at launch if it is the saved mode); switching back to Toggle leaves the mic unmuted.
+- In Push-to-talk mode the popover's hero circle is display-only (clicking is disabled) since a persistent toggle contradicts the mode's muted baseline; the hint line reads "Hold ⌃⌥M to talk".
 
 ### Feedback on toggle
 - **Menu bar icon** always reflects state (see icon design below).
 - **HUD** appears on every hotkey press, in both directions, fullscreen or not:
-  - Style: classic macOS volume-HUD rounded square, roughly 132px, centered horizontally in the lower third of the screen.
+  - Style: classic macOS volume-HUD rounded square, roughly 132px, centered horizontally in the lower third of the main display.
   - Content: large mic glyph (slashed when muted) with the label "Muted" or "Live" underneath.
   - Fades out after about one second. Never takes focus, not clickable, never interrupts the foreground app.
   - Not shown for clicks inside the popover (the popover is already visible feedback).
@@ -84,7 +86,7 @@ Single Swift app, SwiftUI UI layer, thin AppKit/CoreAudio integration layer. Tar
 6. **SettingsStore** — UserDefaults for mode and saved device volumes; SMAppService for launch at login.
 
 ### Data flow
-One source of truth: `AppState` (ObservableObject) holding `isMuted`, `mode`, `launchAtLogin`. Hotkey and popover both call `AudioController.setMuted(_:)`; CoreAudio confirms, AppState publishes, and icon, popover, and HUD all react to the same value. No component keeps its own copy of state.
+One source of truth: `AppState` (ObservableObject) holding `isMuted`, `mode`, `launchAtLogin`. AudioController owns the hardware truth and is the only writer of `isMuted` in AppState; hotkey and popover both call `AudioController.setMuted(_:)`, CoreAudio confirms, AudioController updates AppState, and icon, popover, and HUD all react to the same published value. No other component keeps its own copy of state.
 
 ### Error handling
 - Devices rejecting the hardware mute property get the volume-zero fallback transparently.
