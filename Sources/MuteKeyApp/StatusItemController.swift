@@ -33,9 +33,34 @@ final class StatusItemController {
 
     private func updateIcon(muted: Bool) {
         let symbol = muted ? "mic.slash.fill" : "mic.fill"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: muted ? "Microphone muted" : "Microphone live")
-        image?.isTemplate = true
-        statusItem.button?.image = image
+        guard let base = NSImage(systemSymbolName: symbol, accessibilityDescription: muted ? "Microphone muted" : "Microphone live")?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
+        else { return }
+        // The two symbols have different intrinsic sizes; swapping them
+        // directly re-lays-out the status button, and the open popover
+        // re-anchors 2pt lower. Draw both into one fixed-size canvas so the
+        // button geometry never changes.
+        let canvas = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { rect in
+            let size = base.size
+            base.draw(in: NSRect(x: (rect.width - size.width) / 2,
+                                 y: (rect.height - size.height) / 2,
+                                 width: size.width,
+                                 height: size.height))
+            return true
+        }
+        canvas.isTemplate = true
+        statusItem.button?.image = canvas
+    }
+
+    // MARK: - Debug hooks for --popover-move-test
+
+    func showPopoverForTesting() {
+        guard let button = statusItem.button, !popover.isShown else { return }
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    var popoverWindowFrame: NSRect? {
+        popover.contentViewController?.view.window?.frame
     }
 
     @objc private func togglePopover() {
