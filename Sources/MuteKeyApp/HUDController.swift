@@ -4,24 +4,24 @@ import SwiftUI
 /// Volume-HUD style confirmation. Shows on every hotkey press (both
 /// directions), never for popover clicks. Non-activating, click-through,
 /// bottom third of the main display, fades after about a second.
+///
+/// One persistent panel, reused across shows. Creating a fresh panel per
+/// press let an in-flight fade animation orphan a fully opaque panel on
+/// rapid re-shows (e.g. push-to-talk down then up).
 final class HUDController {
-    private var panel: NSPanel?
+    private let size = NSSize(width: 132, height: 132)
     private var fadeWorkItem: DispatchWorkItem?
 
-    func show(muted: Bool) {
-        fadeWorkItem?.cancel()
-        panel?.close()
+    private lazy var hosting = NSHostingView(rootView: HUDView(muted: false))
 
-        let hosting = NSHostingView(rootView: HUDView(muted: muted))
-        let size = NSSize(width: 132, height: 132)
+    private lazy var panel: NSPanel = {
         let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size),
                             styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered,
                             defer: false)
         panel.contentView = hosting
         // NSPanel defaults isReleasedWhenClosed to true; with ARC still
-        // holding self.panel, close() would over-release and crash on the
-        // second rapid hotkey press.
+        // holding the panel, closing would over-release and crash.
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -29,23 +29,39 @@ final class HUDController {
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.hidesOnDeactivate = false
+        return panel
+    }()
+
+    /// Visible for the --hud-test debug flag.
+    var isVisible: Bool { panel.isVisible && panel.alphaValue > 0 }
+
+    func show(muted: Bool) {
+        fadeWorkItem?.cancel()
+        hosting.rootView = HUDView(muted: muted)
 
         if let screen = NSScreen.main {
             let x = screen.frame.midX - size.width / 2
             let y = screen.frame.minY + screen.frame.height * 0.18
             panel.setFrameOrigin(NSPoint(x: x, y: y))
         }
-        panel.alphaValue = 1
+        // Zero-duration animator write replaces any in-flight fade animation
+        // instead of fighting it.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().alphaValue = 1
+        }
         panel.orderFrontRegardless()
-        self.panel = panel
 
         let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
             NSAnimationContext.runAnimationGroup({ context in
                 context.duration = 0.35
-                panel.animator().alphaValue = 0
-            }, completionHandler: {
-                panel.close()
-                if self?.panel === panel { self?.panel = nil }
+                self.panel.animator().alphaValue = 0
+            }, completionHandler: { [weak self] in
+                guard let self else { return }
+                // A newer show() may have reset alpha mid-fade; only hide
+                // when the fade actually finished.
+                if self.panel.alphaValue == 0 { self.panel.orderOut(nil) }
             })
         }
         fadeWorkItem = work
