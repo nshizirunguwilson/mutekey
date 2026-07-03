@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import MuteKeyCore
 
@@ -22,4 +23,8 @@ if arguments.contains("--toggle-test") {
     print("Unmuted. Check System Settings > Sound > Input recovered.")
     exit(0)
 }
-print("MuteKey placeholder, UI lands in chunk 3")
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory) // menu bar only, no dock icon
+app.run()
