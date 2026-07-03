@@ -6,10 +6,12 @@ cd "$(dirname "$0")/.."
 # Universal binary per the spec. Multi-arch builds land in
 # .build/apple/Products/Release instead of .build/release.
 swift build -c release --arch arm64 --arch x86_64
+scripts/make-icon.sh
 APP=build/MuteKey.app
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/apple/Products/Release/MuteKeyApp "$APP/Contents/MacOS/MuteKey"
+cp build/MuteKey.icns "$APP/Contents/Resources/MuteKey.icns"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -22,6 +24,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>MuteKey</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
 </dict>
