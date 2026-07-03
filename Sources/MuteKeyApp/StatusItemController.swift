@@ -13,7 +13,11 @@ final class StatusItemController {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         popover = NSPopover()
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: popoverView)
+        let hosting = NSHostingController(rootView: popoverView)
+        // Without this the popover ignores SwiftUI's ideal size and clips
+        // the content's right edge.
+        hosting.sizingOptions = .preferredContentSize
+        popover.contentViewController = hosting
 
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover)
