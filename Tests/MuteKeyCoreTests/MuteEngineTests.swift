@@ -70,4 +70,28 @@ final class MuteEngineTests: XCTestCase {
         XCTAssertNil(memory.savedVolume(for: "sw"))
         XCTAssertFalse(engine.isMuted)
     }
+
+    func testExternalUnmuteIsReassertedWhileMuted() {
+        let mic = FakeInputDevice(id: "sw", supportsHardwareMute: false, volume: 0.65)
+        provider.add(mic)
+        engine.setMuted(true)
+        mic.volume = 0.65                  // Zoom turned it back up
+        provider.onExternalChange?()
+        XCTAssertEqual(mic.volume, 0.0)
+    }
+
+    func testExternalChangeWhileLiveIsLeftAlone() {
+        let mic = FakeInputDevice(id: "sw", supportsHardwareMute: false, volume: 0.65)
+        provider.add(mic)
+        mic.volume = 0.3
+        provider.onExternalChange?()
+        XCTAssertEqual(mic.volume, 0.3)
+    }
+
+    func testDeviceArrivingWhileMutedGetsMuted() {
+        engine.setMuted(true)
+        let airpods = FakeInputDevice(id: "bt", supportsHardwareMute: false, volume: 0.9)
+        provider.add(airpods)              // add() fires onDevicesChanged
+        XCTAssertEqual(airpods.volume, 0.0)
+    }
 }

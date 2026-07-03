@@ -15,6 +15,14 @@ public final class MuteEngine {
     public init(provider: InputDeviceProviding, volumeMemory: VolumeMemory) {
         self.provider = provider
         self.volumeMemory = volumeMemory
+        provider.onExternalChange = { [weak self] in
+            guard let self, self.isMuted else { return }
+            for device in self.provider.devices { self.apply(muted: true, to: device) }
+        }
+        provider.onDevicesChanged = { [weak self] in
+            guard let self, self.isMuted else { return }
+            for device in self.provider.devices { self.apply(muted: true, to: device) }
+        }
     }
 
     public func setMuted(_ muted: Bool) {
