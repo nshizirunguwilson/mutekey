@@ -14,10 +14,12 @@ final class StatusItemController {
         popover = NSPopover()
         popover.behavior = .transient
         let hosting = NSHostingController(rootView: popoverView)
+        // NSHostingController tracks preferredContentSize by default, and
+        // NSPopover follows it, so tiny ideal-size differences between the
+        // live and muted states moved the whole popover. Turn tracking off
+        // entirely and pin the size measured once at creation.
+        hosting.sizingOptions = []
         popover.contentViewController = hosting
-        // Measure the content once and pin the popover to it. Both states
-        // share one layout, and live-tracking SwiftUI's preferred size made
-        // the popover jump and shed its arrow on every state change.
         popover.contentSize = hosting.view.fittingSize
 
         statusItem.button?.target = self
