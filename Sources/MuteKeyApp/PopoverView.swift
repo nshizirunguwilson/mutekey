@@ -86,7 +86,7 @@ struct PopoverView: View {
     }
 
     private var settingsRows: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 12) {
             HStack {
                 Text("Mode")
                 Spacer()
