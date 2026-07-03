@@ -1,4 +1,4 @@
-# MuteKey — Brainstorm and Design
+# MuteKey: Brainstorm and Design
 
 Everything agreed during the brainstorming session on 2026-07-03. This is the source of truth for what v1 is and is not.
 
@@ -58,7 +58,7 @@ A tiny native macOS menu bar utility for Apple Silicon Macs that mutes and unmut
 Mockup files live in `.superpowers/brainstorm/` (not committed). Final iteration: `option-a-ring-v7.html`, `menubar-icon.html` (option A), `hud-size-v2.html` (option B).
 
 ### Popover (~280px wide, native NSPopover with arrow)
-Chosen direction: "Refined classic" — the reference app's skeleton, cleaner execution. Fully monochrome with one accent: a state ring.
+Chosen direction: "Refined classic": the reference app's skeleton, cleaner execution. Fully monochrome with one accent: a state ring.
 
 - **Hero:** 100px circular button, flat neutral gray fill (#3a3a3e in dark mode), white mic glyph (~44px, SF Symbols `mic.fill` / `mic.slash.fill`). Clicking it toggles mute.
 - **State ring:** thin border (~2.5px) around the circle. Desaturated green (#5f9e74) when live, desaturated red (#a8635d) when muted. No glow, no gradients, no animation-heavy effects (explicitly rejected).
@@ -78,12 +78,12 @@ Chosen direction: "Refined classic" — the reference app's skeleton, cleaner ex
 Single Swift app, SwiftUI UI layer, thin AppKit/CoreAudio integration layer. Target macOS 13+, universal binary, Apple Silicon first. `LSUIElement` (no dock icon). NSStatusItem + NSPopover hosting the SwiftUI popover view.
 
 ### Components (one job each)
-1. **AudioController** — CoreAudio: enumerate input devices, get/set mute per device (hardware mute or volume-zero fallback), publish a single `isMuted`.
-2. **MuteGuard** (lives inside AudioController) — property listeners for external unmutes and device arrivals; re-asserts state.
-3. **HotkeyManager** — Carbon RegisterEventHotKey for ⌃⌥M, key-down and key-up events, drives toggle or push-to-talk.
-4. **StatusItemController** — swaps template mic / slashed-mic icons on state change.
-5. **HUDController** — borderless, non-activating floating NSPanel; shows the state square, fades after ~1s.
-6. **SettingsStore** — UserDefaults for mode and saved device volumes; SMAppService for launch at login.
+1. **AudioController**: CoreAudio: enumerate input devices, get/set mute per device (hardware mute or volume-zero fallback), publish a single `isMuted`.
+2. **MuteGuard** (lives inside AudioController): property listeners for external unmutes and device arrivals; re-asserts state.
+3. **HotkeyManager**: Carbon RegisterEventHotKey for ⌃⌥M, key-down and key-up events, drives toggle or push-to-talk.
+4. **StatusItemController**: swaps template mic / slashed-mic icons on state change.
+5. **HUDController**: borderless, non-activating floating NSPanel; shows the state square, fades after ~1s.
+6. **SettingsStore**: UserDefaults for mode and saved device volumes; SMAppService for launch at login.
 
 ### Data flow
 One source of truth: `AppState` (ObservableObject) holding `isMuted`, `mode`, `launchAtLogin`. AudioController owns the hardware truth and is the only writer of `isMuted` in AppState; hotkey and popover both call `AudioController.setMuted(_:)`, CoreAudio confirms, AudioController updates AppState, and icon, popover, and HUD all react to the same published value. No other component keeps its own copy of state.
